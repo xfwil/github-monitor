@@ -55,14 +55,19 @@ const dummyRelease = {
   },
   assets: [
     {
-      name: 'awesome-project-v3.2.0.tar.gz',
-      browser_download_url: 'https://github.com/my-org/awesome-project/releases/download/v3.2.0/awesome-project-v3.2.0.tar.gz',
+      name: 'awesome-project-v3.2.0-x86_64-unknown-linux-musl.tar.gz',
+      browser_download_url: 'https://github.com/my-org/awesome-project/releases/download/v3.2.0/awesome-project-v3.2.0-x86_64-unknown-linux-musl.tar.gz',
       size: 4_500_000,
     },
     {
-      name: 'awesome-project-v3.2.0.zip',
-      browser_download_url: 'https://github.com/my-org/awesome-project/releases/download/v3.2.0/awesome-project-v3.2.0.zip',
+      name: 'awesome-project-v3.2.0-x86_64-pc-windows-msvc.zip',
+      browser_download_url: 'https://github.com/my-org/awesome-project/releases/download/v3.2.0/awesome-project-v3.2.0-x86_64-pc-windows-msvc.zip',
       size: 6_200_000,
+    },
+    {
+      name: 'awesome-project-v3.2.0-aarch64-apple-darwin.tar.gz',
+      browser_download_url: 'https://github.com/my-org/awesome-project/releases/download/v3.2.0/awesome-project-v3.2.0-aarch64-apple-darwin.tar.gz',
+      size: 5_100_000,
     },
   ],
 };

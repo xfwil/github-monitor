@@ -26,6 +26,32 @@ function getAvatarUrl(repo) {
   return repo.avatar_url || GITHUB_ICON;
 }
 
+// Platform detection patterns for gh download commands
+const PLATFORM_PATTERNS = [
+  { label: 'Linux (x86_64)', pattern: /x86_64-unknown-linux-musl\.tar\.gz$/ },
+  { label: 'Linux (aarch64)', pattern: /aarch64-unknown-linux-musl\.tar\.gz$/ },
+  { label: 'Windows (x86_64)', pattern: /x86_64-pc-windows-msvc\.zip$/ },
+  { label: 'Windows (aarch64)', pattern: /aarch64-pc-windows-msvc\.zip$/ },
+  { label: 'macOS (x86_64)', pattern: /x86_64-apple-darwin\.tar\.gz$/ },
+  { label: 'macOS (aarch64)', pattern: /aarch64-apple-darwin\.tar\.gz$/ },
+];
+
+function buildGhCommands(repo, assets) {
+  if (!assets || !assets.length) return null;
+
+  const lines = [];
+  for (const platform of PLATFORM_PATTERNS) {
+    const match = assets.find((a) => platform.pattern.test(a.name));
+    if (match) {
+      lines.push(
+        `# ${platform.label}\ngh release download --repo ${repo.full_name} -p '${match.name}'`
+      );
+    }
+  }
+
+  return lines.length ? lines.join('\n\n') : null;
+}
+
 async function sendRelease(webhookUrl, repo, release) {
   const isPrerelease = release.prerelease;
   const color = isPrerelease ? COLORS.PRERELEASE : COLORS.RELEASE;
@@ -67,6 +93,16 @@ async function sendRelease(webhookUrl, repo, release) {
     fields.push({
       name: `📎 Assets (${release.assets.length})`,
       value: assetLines,
+      inline: false,
+    });
+  }
+
+  // gh download commands
+  const ghCommands = buildGhCommands(repo, release.assets);
+  if (ghCommands) {
+    fields.push({
+      name: '💻 Quick Download (`gh`)',
+      value: `\`\`\`bash\n${ghCommands}\n\`\`\``,
       inline: false,
     });
   }
