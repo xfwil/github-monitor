@@ -45,15 +45,25 @@ async function runOnce(client, dryRun = false) {
 
   console.log(`Found ${repos.length} repo(s)`);
 
-  for (const repo of repos) {
+  const now = new Date().toISOString();
+
+  async function processRepo(repo) {
     const repoState = getRepoState(state, repo.full_name);
     const since = repoState.lastCheck;
 
     try {
       if (initialized && since) {
-        // Cek releases baru
-        const newReleases = await fetchReleases(client, repo.full_name, since);
-        for (const release of newReleases.sort((a, b) => new Date(a.published_at) - new Date(b.published_at))) {
+        // Cek releases dan commits secara parallel
+        const [newReleases, newCommits] = await Promise.all([
+          fetchReleases(client, repo.full_name, since),
+          fetchCommits(client, repo.full_name, since),
+        ]);
+
+        // Kirim release notifications
+        const sortedReleases = newReleases.sort(
+          (a, b) => new Date(a.published_at) - new Date(b.published_at)
+        );
+        for (const release of sortedReleases) {
           if (!dryRun) {
             await sendRelease(config.webhookRelease, repo, release);
           } else {
@@ -61,8 +71,7 @@ async function runOnce(client, dryRun = false) {
           }
         }
 
-        // Cek commits baru
-        const newCommits = await fetchCommits(client, repo.full_name, since);
+        // Kirim commit notifications
         if (newCommits.length && !dryRun) {
           await sendCommits(config.webhookCommit, repo, newCommits);
         } else if (newCommits.length) {
@@ -70,19 +79,22 @@ async function runOnce(client, dryRun = false) {
         }
       }
 
-      // Update timestamp ke sekarang
-      updateRepoState(state, repo.full_name, new Date().toISOString());
+      // Update timestamp
+      updateRepoState(state, repo.full_name, now);
     } catch (err) {
       const rateLimitRemaining = err.response?.headers?.['x-ratelimit-remaining'];
       console.error(
         `  Error on ${repo.full_name}: ${err.response?.data?.message || err.message}` +
           (rateLimitRemaining !== undefined ? ` (rate limit remaining: ${rateLimitRemaining})` : '')
       );
-      if (rateLimitRemaining === '0') {
-        console.error('Rate limit hit! Stopping further checks.');
-        break;
-      }
     }
+  }
+
+  // Proses semua repo secara parallel (batch size 5 untuk safety)
+  const BATCH_SIZE = 5;
+  for (let i = 0; i < repos.length; i += BATCH_SIZE) {
+    const batch = repos.slice(i, i + BATCH_SIZE);
+    await Promise.all(batch.map(processRepo));
   }
 
   state.initialized = true;
